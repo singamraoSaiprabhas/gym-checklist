@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gym Tracker 2026</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f8f9fa; margin: 20px; color: #333; }
+        h1, h2 { text-align: center; color: #2c3e50; }
+        
+        .controls { text-align: center; margin-bottom: 30px; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        
+        button { padding: 10px 20px; margin: 5px; border: none; background: #3498db; color: white; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #2980b9; }
+        button.no { background: #e74c3c; }
+        button.no:hover { background: #c0392b; }
+
+        /* GRID FIX: This ensures all 12 months show up and wrap properly */
+        #calendar {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            padding: 10px;
+        }
+
+        .month { border: none; background: white; border-radius: 8px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .month h3 { margin-top: 0; color: #2c3e50; border-bottom: 2px solid #eee; padding-bottom: 5px; }
+
+        .month-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+
+        .day {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            border: 1px solid #f0f0f0;
+            border-radius: 4px;
+            cursor: pointer;
+            background: #fff;
+        }
+
+        .green { background: #2ecc71 !important; color: white; border-color: #27ae60; }
+        .red { background: #e74c3c !important; color: white; border-color: #c0392b; }
+
+        #detailSection {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 90%; max-width: 500px; background: white; padding: 25px;
+            border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: none; z-index: 100; max-height: 80vh; overflow-y: auto;
+        }
+
+        textarea { width: 100%; height: 50px; margin: 5px 0 15px 0; border: 1px solid #ddd; border-radius: 4px; padding: 8px; resize: none; }
+        label { font-weight: bold; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+    <h1>Gym Tracker 2026</h1>
+
+    <div class="controls">
+        <h2 id="statusMessage">Did you go to the gym today?</h2>
+        <button onclick="logActivity('yes')">✅ Yes, I smashed it</button>
+        <button class="no" onclick="logActivity('no')">❌ Not today</button>
+    </div>
+
+    <div id="calendar"></div>
+
+    <div id="detailSection">
+        <h2 id="detailDate" style="margin-top:0"></h2>
+        <label>Exercises Done:</label>
+        <textarea id="exercises" placeholder="Bench press, Squats..."></textarea>
+        <label>Diet - Morning:</label>
+        <textarea id="dietMorning"></textarea>
+        <label>Diet - Lunch:</label>
+        <textarea id="dietLunch"></textarea>
+        <label>Diet - Evening:</label>
+        <textarea id="dietEvening"></textarea>
+        <label>Diet - Dinner:</label>
+        <textarea id="dietDinner"></textarea>
+        <button onclick="saveDetails()">Save Progress</button>
+        <button onclick="closeDetails()" style="background:#95a5a6">Close</button>
+    </div>
+
+    <script>
+        const today = new Date().toISOString().split("T")[0];
+        const year = new Date().getFullYear();
+
+        function logActivity(status) {
+            let data = JSON.parse(localStorage.getItem(today)) || {};
+            data.status = status;
+            localStorage.setItem(today, JSON.stringify(data));
+            document.getElementById("statusMessage").innerText = 
+                status === "yes" ? "You did your gym today ✅" : "You missed your gym today ❌";
+            loadCalendar();
+        }
+
+        function loadCalendar() {
+            const calendar = document.getElementById("calendar");
+            calendar.innerHTML = "";
+            for (let month = 0; month < 12; month++) {
+                const monthDiv = document.createElement("div");
+                monthDiv.className = "month";
+                const title = document.createElement("h3");
+                title.innerText = new Date(year, month).toLocaleString("default", { month: "long" });
+                monthDiv.appendChild(title);
+
+                const daysContainer = document.createElement("div");
+                daysContainer.className = "month-days";
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const date = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+                    const stored = JSON.parse(localStorage.getItem(date));
+                    const dayDiv = document.createElement("div");
+                    dayDiv.className = "day";
+                    dayDiv.innerText = d;
+                    if (stored?.status === "yes") dayDiv.classList.add("green");
+                    if (stored?.status === "no") dayDiv.classList.add("red");
+                    dayDiv.onclick = () => openDetails(date);
+                    daysContainer.appendChild(dayDiv);
+                }
+                monthDiv.appendChild(daysContainer);
+                calendar.appendChild(monthDiv);
+            }
+        }
+
+        function openDetails(date) {
+            const section = document.getElementById("detailSection");
+            section.style.display = "block";
+            document.getElementById("detailDate").innerText = `Details for ${date}`;
+            const stored = JSON.parse(localStorage.getItem(date)) || {};
+            
+            const fields = ["exercises", "dietMorning", "dietLunch", "dietEvening", "dietDinner"];
+            fields.forEach(f => document.getElementById(f).value = stored[f] || "");
+            section.dataset.date = date;
+        }
+
+        function saveDetails() {
+            const date = document.getElementById("detailSection").dataset.date;
+            let stored = JSON.parse(localStorage.getItem(date)) || {};
+            const fields = ["exercises", "dietMorning", "dietLunch", "dietEvening", "dietDinner"];
+            fields.forEach(f => stored[f] = document.getElementById(f).value);
+            localStorage.setItem(date, JSON.stringify(stored));
+            loadCalendar();
+            alert("Saved successfully!");
+        }
+
+        function closeDetails() { document.getElementById("detailSection").style.display = "none"; }
+
+        loadCalendar();
+    </script>
+</body>
+</html>
